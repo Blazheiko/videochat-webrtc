@@ -14,6 +14,7 @@ const callStatus = document.getElementById('callStatus');
 const incomingCallPanel = document.getElementById('incomingCallPanel');
 const acceptCallBtn = document.getElementById('acceptCallBtn');
 const declineCallBtn = document.getElementById('declineCallBtn');
+const muteMicBtn = document.getElementById('muteMicBtn');
 const localVideo = document.getElementById('localVideo');
 const remoteVideo = document.getElementById('remoteVideo');
 
@@ -25,6 +26,7 @@ let peerConnection = null;
 let remoteClientId = null;
 let isCaller = false;
 let callAccepted = false;
+let isMicrophoneMuted = false;
 let pendingIceCandidates = [];
 
 const MAX_MESSAGE_LENGTH = 1000;
@@ -87,6 +89,35 @@ function showIncomingCallPanel() {
 function hideIncomingCallPanel() {
   incomingCallPanel.classList.remove('is-open');
   incomingCallPanel.setAttribute('aria-hidden', 'true');
+}
+
+function updateMicrophoneButton() {
+  muteMicBtn.classList.toggle('is-muted', isMicrophoneMuted);
+  muteMicBtn.setAttribute('aria-pressed', String(isMicrophoneMuted));
+  muteMicBtn.setAttribute(
+    'aria-label',
+    isMicrophoneMuted ? 'Unmute microphone' : 'Mute microphone',
+  );
+  muteMicBtn.setAttribute(
+    'title',
+    isMicrophoneMuted ? 'Unmute microphone' : 'Mute microphone',
+  );
+}
+
+function setMicrophoneMuted(muted) {
+  isMicrophoneMuted = muted;
+
+  if (localStream) {
+    localStream.getAudioTracks().forEach((track) => {
+      track.enabled = !muted;
+    });
+  }
+
+  updateMicrophoneButton();
+}
+
+function toggleMicrophone() {
+  setMicrophoneMuted(!isMicrophoneMuted);
 }
 
 function getRoomFromUrl() {
@@ -166,6 +197,7 @@ async function getLocalStream() {
     video: true,
     audio: true,
   });
+  setMicrophoneMuted(isMicrophoneMuted);
   localVideo.srcObject = localStream;
   return localStream;
 }
@@ -205,6 +237,7 @@ function resetCallState() {
   pendingIceCandidates = [];
   isCaller = false;
   callAccepted = false;
+  setMicrophoneMuted(false);
   stopLocalStream();
   localVideo.srcObject = null;
   remoteVideo.srcObject = null;
@@ -545,8 +578,10 @@ callBtn.addEventListener('click', startOutgoingCall);
 hangupBtn.addEventListener('click', () => endCall(true));
 acceptCallBtn.addEventListener('click', acceptIncomingCall);
 declineCallBtn.addEventListener('click', declineIncomingCall);
+muteMicBtn.addEventListener('click', toggleMicrophone);
 
 setHeaderStatus('Not connected', 'offline');
+updateMicrophoneButton();
 
 const initialRoom = getRoomFromUrl();
 if (initialRoom) {
