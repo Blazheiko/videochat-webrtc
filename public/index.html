@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>WebRTC Чат</title>
+        <title>WebRTC Chat</title>
         <link rel="stylesheet" href="main.css" />
     </head>
     <body>
         <div class="app">
-            <!-- Шапка чата -->
+            <!-- Chat header -->
             <header class="chat-header">
                 <div class="chat-header__title">
                     <span id="statusDot" class="status-dot"></span>
@@ -20,17 +20,17 @@
                 </button>
             </header>
 
-            <!-- Лог сообщений -->
+            <!-- Message log -->
             <main id="chatLog" class="chat-log">
                 <!--<div class="message message--in">
-                    <div class="message__bubble">Привет! Как дела?</div>
+                    <div class="message__bubble">Hi! How are you?</div>
                 </div>
                 <div class="message message--out">
-                    <div class="message__bubble">Привет, всё отлично 👋</div>
+                    <div class="message__bubble">Hi, all good.</div>
                 </div>-->
             </main>
 
-            <!-- Поле ввода -->
+            <!-- Message input -->
             <footer class="chat-input">
                 <button
                     id="callBtn"
@@ -81,8 +81,9 @@
                 </button>
             </footer>
 
-            <!-- Panel video chat over chat -->
+            <!-- Video call panel -->
             <section id="callPanel" class="call-panel" aria-hidden="true">
+                <div id="callStatus" class="call-status">Connecting...</div>
                 <div class="call-panel__videos">
                     <div class="video-tile video-tile--remote">
                         <video id="remoteVideo" autoplay playsinline></video>
@@ -103,8 +104,8 @@
                         id="hangupBtn"
                         class="btn btn--icon btn--hangup"
                         type="button"
-                        title="Завершить"
-                        aria-label="Завершить звонок"
+                        title="End call"
+                        aria-label="End call"
                     >
                         <svg
                             viewBox="0 0 24 24"
@@ -118,6 +119,35 @@
                             />
                         </svg>
                     </button>
+                </div>
+            </section>
+
+            <!-- Incoming call panel -->
+            <section
+                id="incomingCallPanel"
+                class="incoming-call"
+                aria-hidden="true"
+            >
+                <div class="incoming-call__content">
+                    <div class="incoming-call__title">
+                        Incoming video call
+                    </div>
+                    <div class="incoming-call__actions">
+                        <button
+                            id="acceptCallBtn"
+                            class="btn incoming-call__accept"
+                            type="button"
+                        >
+                            Accept
+                        </button>
+                        <button
+                            id="declineCallBtn"
+                            class="btn incoming-call__decline"
+                            type="button"
+                        >
+                            Decline
+                        </button>
+                    </div>
                 </div>
             </section>
         </div>

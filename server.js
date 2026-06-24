@@ -9,6 +9,15 @@ let listen_socket = undefined;
 const clients = new Map();
 const rooms = new Map();
 const MAX_MESSAGE_LENGTH = 1000;
+const SIGNAL_TYPES = new Set([
+    "call:request",
+    "call:accept",
+    "call:decline",
+    "call:end",
+    "webrtc:offer",
+    "webrtc:answer",
+    "webrtc:ice-candidate",
+]);
 
 const getContentType = (url) => {
     if (url === "/") return MIME_TYPES.html;
@@ -144,20 +153,44 @@ export const start = async () => {
                 return;
             }
 
-            if (data?.type !== "chat:message") return;
+            if (data?.type === "chat:message") {
+                const text = String(data.text ?? "")
+                    .trim()
+                    .slice(0, MAX_MESSAGE_LENGTH);
 
-            const text = String(data.text ?? "")
-                .trim()
-                .slice(0, MAX_MESSAGE_LENGTH);
+                if (!text) return;
 
-            if (!text) return;
+                sendToRoom(room, {
+                    type: "chat:message",
+                    clientId,
+                    text,
+                    createdAt: Date.now(),
+                });
+                return;
+            }
 
-            sendToRoom(room, {
-                type: "chat:message",
+            if (!SIGNAL_TYPES.has(data?.type)) return;
+
+            if (
+                data.type === "call:request" &&
+                getRoomParticipants(room) !== 2
+            ) {
+                sendToClient(clientId, {
+                    type: "call:error",
+                    message:
+                        "Video call is available only for two participants.",
+                });
+                return;
+            }
+
+            sendToRoom(
+                room,
+                {
+                    ...data,
+                    clientId,
+                },
                 clientId,
-                text,
-                createdAt: Date.now(),
-            });
+            );
         },
         drain: (ws) => {},
         close: (ws, code, message) => {

@@ -10,6 +10,10 @@ const createLinkBtn = document.getElementById('createLinkBtn');
 const statusDot = document.getElementById('statusDot');
 const chatStatus = document.getElementById('chatStatus');
 const callPanel = document.getElementById('callPanel');
+const callStatus = document.getElementById('callStatus');
+const incomingCallPanel = document.getElementById('incomingCallPanel');
+const acceptCallBtn = document.getElementById('acceptCallBtn');
+const declineCallBtn = document.getElementById('declineCallBtn');
 const localVideo = document.getElementById('localVideo');
 const remoteVideo = document.getElementById('remoteVideo');
 
@@ -17,10 +21,15 @@ let localStream = null;
 let socket = null;
 let roomId = null;
 let myClientId = null;
+let peerConnection = null;
+let remoteClientId = null;
+let isCaller = false;
+let callAccepted = false;
+let pendingIceCandidates = [];
 
 const MAX_MESSAGE_LENGTH = 1000;
 
-// ===== Сообщения =====
+// ===== Messages =====
 function appendMessage(text, type /* 'out' | 'in' */) {
   const value = (text || '').trim();
   if (!value) return;
@@ -55,6 +64,31 @@ function setHeaderStatus(text, state) {
   }
 }
 
+function setCallStatus(text) {
+  callStatus.textContent = text;
+}
+
+function showCallPanel(statusText) {
+  callPanel.classList.add('is-open');
+  callPanel.setAttribute('aria-hidden', 'false');
+  setCallStatus(statusText);
+}
+
+function hideCallPanel() {
+  callPanel.classList.remove('is-open');
+  callPanel.setAttribute('aria-hidden', 'true');
+}
+
+function showIncomingCallPanel() {
+  incomingCallPanel.classList.add('is-open');
+  incomingCallPanel.setAttribute('aria-hidden', 'false');
+}
+
+function hideIncomingCallPanel() {
+  incomingCallPanel.classList.remove('is-open');
+  incomingCallPanel.setAttribute('aria-hidden', 'true');
+}
+
 function getRoomFromUrl() {
   return new URLSearchParams(location.search).get('room');
 }
@@ -74,6 +108,262 @@ function buildWebSocketUrl(room) {
   return `${protocol}//${location.host}/websocket/${encodeURIComponent(room)}`;
 }
 
+function sendSignal(type, payload = {}) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+
+  socket.send(
+    JSON.stringify({
+      type,
+      ...payload,
+    }),
+  );
+}
+
+function canUseVideoCall() {
+  return socket?.readyState === WebSocket.OPEN && myClientId;
+}
+
+function createPeerConnection() {
+  if (peerConnection) return peerConnection;
+
+  peerConnection = new RTCPeerConnection({
+    iceServers: [],
+  });
+
+  peerConnection.addEventListener('icecandidate', (event) => {
+    if (!event.candidate) return;
+    console.log('Local ICE candidate:', event.candidate);
+    sendSignal('webrtc:ice-candidate', {
+      candidate: event.candidate,
+    });
+  });
+
+  peerConnection.addEventListener('track', (event) => {
+    remoteVideo.srcObject = event.streams[0];
+    setCallStatus('Connected');
+  });
+
+  peerConnection.addEventListener('connectionstatechange', () => {
+    const state = peerConnection?.connectionState;
+
+    if (state === 'connected') {
+      setCallStatus('Connected');
+    }
+
+    if (state === 'failed') {
+      setCallStatus('Connection failed');
+      endCall(false);
+    }
+  });
+
+  return peerConnection;
+}
+
+async function getLocalStream() {
+  if (localStream) return localStream;
+
+  localStream = await navigator.mediaDevices.getUserMedia({
+    video: true,
+    audio: true,
+  });
+  localVideo.srcObject = localStream;
+  return localStream;
+}
+
+function addLocalTracks() {
+  if (!peerConnection || !localStream) return;
+
+  localStream.getTracks().forEach((track) => {
+    peerConnection.addTrack(track, localStream);
+  });
+}
+
+async function addPendingIceCandidates() {
+  if (!peerConnection?.remoteDescription) return;
+
+  const candidates = pendingIceCandidates;
+  pendingIceCandidates = [];
+
+  for (const candidate of candidates) {
+    await peerConnection.addIceCandidate(candidate);
+  }
+}
+
+function stopLocalStream() {
+  if (!localStream) return;
+
+  localStream.getTracks().forEach((track) => track.stop());
+  localStream = null;
+}
+
+function resetCallState() {
+  if (peerConnection) {
+    peerConnection.close();
+    peerConnection = null;
+  }
+
+  pendingIceCandidates = [];
+  isCaller = false;
+  callAccepted = false;
+  stopLocalStream();
+  localVideo.srcObject = null;
+  remoteVideo.srcObject = null;
+}
+
+async function preparePeerConnection() {
+  createPeerConnection();
+  await getLocalStream();
+  addLocalTracks();
+}
+
+async function startOutgoingCall() {
+  if (!canUseVideoCall()) {
+    appendMessage('Create or join a room before starting a video call.', 'in');
+    return;
+  }
+
+  if (peerConnection) return;
+
+  try {
+    isCaller = true;
+    showCallPanel('Calling...');
+    await getLocalStream();
+    sendSignal('call:request');
+  } catch (err) {
+    console.error(err);
+    resetCallState();
+    hideCallPanel();
+    appendMessage('Camera or microphone access was denied.', 'in');
+  }
+}
+
+function showIncomingCallRequest(fromClientId) {
+  if (peerConnection) {
+    sendSignal('call:decline');
+    return;
+  }
+
+  remoteClientId = fromClientId;
+  showIncomingCallPanel();
+}
+
+async function acceptIncomingCall() {
+  hideIncomingCallPanel();
+  showCallPanel('Connecting...');
+
+  try {
+    isCaller = false;
+    callAccepted = true;
+    await preparePeerConnection();
+    sendSignal('call:accept');
+  } catch (err) {
+    console.error(err);
+    resetCallState();
+    hideCallPanel();
+    sendSignal('call:decline');
+    appendMessage('Camera or microphone access was denied.', 'in');
+  }
+}
+
+function declineIncomingCall() {
+  hideIncomingCallPanel();
+  sendSignal('call:decline');
+}
+
+async function handleCallAccepted(data) {
+  remoteClientId = data.clientId;
+  setCallStatus('Connecting...');
+
+  try {
+    await preparePeerConnection();
+    const offer = await peerConnection.createOffer();
+    console.log('Created offer:', offer);
+    await peerConnection.setLocalDescription(offer);
+    console.log('Local offer description:', peerConnection.localDescription);
+    sendSignal('webrtc:offer', {
+      sdp: peerConnection.localDescription,
+    });
+  } catch (err) {
+    console.error(err);
+    endCall(true);
+    appendMessage('Could not start the video call.', 'in');
+  }
+}
+
+async function handleOffer(data) {
+  if (isCaller || !callAccepted) return;
+
+  remoteClientId = data.clientId;
+  showCallPanel('Connecting...');
+  console.log('Received offer:', data.sdp);
+
+  try {
+    if (!peerConnection) {
+      await preparePeerConnection();
+    }
+
+    await peerConnection.setRemoteDescription(data.sdp);
+    await addPendingIceCandidates();
+
+    const answer = await peerConnection.createAnswer();
+    console.log('Created answer:', answer);
+    await peerConnection.setLocalDescription(answer);
+    console.log('Local answer description:', peerConnection.localDescription);
+    sendSignal('webrtc:answer', {
+      sdp: peerConnection.localDescription,
+    });
+  } catch (err) {
+    console.error(err);
+    endCall(true);
+    appendMessage('Could not answer the video call.', 'in');
+  }
+}
+
+async function handleAnswer(data) {
+  remoteClientId = data.clientId;
+  console.log('Received answer:', data.sdp);
+
+  if (!peerConnection) return;
+
+  try {
+    await peerConnection.setRemoteDescription(data.sdp);
+    await addPendingIceCandidates();
+  } catch (err) {
+    console.error(err);
+    endCall(true);
+    appendMessage('Could not connect the video call.', 'in');
+  }
+}
+
+async function handleIceCandidate(data) {
+  if (!data.candidate) return;
+
+  console.log('Received ICE candidate:', data.candidate);
+  const candidate = new RTCIceCandidate(data.candidate);
+
+  if (!peerConnection?.remoteDescription) {
+    pendingIceCandidates.push(candidate);
+    return;
+  }
+
+  try {
+    await peerConnection.addIceCandidate(candidate);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function endCall(sendEvent = true, statusText = 'Call ended') {
+  if (sendEvent) {
+    sendSignal('call:end');
+  }
+
+  hideIncomingCallPanel();
+  resetCallState();
+  setCallStatus(statusText);
+  hideCallPanel();
+}
+
 function handleServerMessage(data) {
   if (data.type === 'ready') {
     myClientId = data.clientId;
@@ -87,23 +377,72 @@ function handleServerMessage(data) {
   }
 
   if (data.type === 'peer:join') {
+    remoteClientId = data.clientId;
     setHeaderStatus('Companion online', 'online');
-    appendMessage('Собеседник подключился.', 'in');
+    appendMessage('Companion joined.', 'in');
     return;
   }
 
   if (data.type === 'peer:leave') {
+    if (data.clientId === remoteClientId) {
+      remoteClientId = null;
+      endCall(false);
+    }
+
     setHeaderStatus(
       data.participants > 1 ? 'Companion online' : 'Waiting for companion',
       data.participants > 1 ? 'online' : 'waiting',
     );
-    appendMessage('Собеседник отключился.', 'in');
+    appendMessage('Companion left.', 'in');
     return;
   }
 
   if (data.type === 'chat:message') {
     const direction = data.clientId === myClientId ? 'out' : 'in';
     appendMessage(data.text, direction);
+    return;
+  }
+
+  if (data.type === 'call:request') {
+    showIncomingCallRequest(data.clientId);
+    return;
+  }
+
+  if (data.type === 'call:accept') {
+    handleCallAccepted(data);
+    return;
+  }
+
+  if (data.type === 'call:decline') {
+    endCall(false, 'Call declined');
+    appendMessage('Video call declined.', 'in');
+    return;
+  }
+
+  if (data.type === 'call:end') {
+    endCall(false);
+    appendMessage('Video call ended.', 'in');
+    return;
+  }
+
+  if (data.type === 'call:error') {
+    endCall(false, data.message);
+    appendMessage(data.message, 'in');
+    return;
+  }
+
+  if (data.type === 'webrtc:offer') {
+    handleOffer(data);
+    return;
+  }
+
+  if (data.type === 'webrtc:answer') {
+    handleAnswer(data);
+    return;
+  }
+
+  if (data.type === 'webrtc:ice-candidate') {
+    handleIceCandidate(data);
   }
 }
 
@@ -142,7 +481,7 @@ function connectToRoom(room) {
     try {
       handleServerMessage(JSON.parse(event.data));
     } catch {
-      appendMessage('Не удалось прочитать сообщение сервера.', 'in');
+      appendMessage('Could not read a server message.', 'in');
     }
   });
 
@@ -155,6 +494,8 @@ function connectToRoom(room) {
     if (socket !== nextSocket) return;
     socket = null;
     myClientId = null;
+    remoteClientId = null;
+    endCall(false);
     setChatEnabled(false);
     setHeaderStatus('Disconnected', 'offline');
   });
@@ -182,7 +523,7 @@ messageInput.addEventListener('keydown', (e) => {
   }
 });
 
-// ===== Создать ссылку для чата =====
+// ===== Create chat link =====
 createLinkBtn.addEventListener('click', async () => {
   const nextRoomId = createRoomId();
   const roomUrl = buildRoomUrl(nextRoomId);
@@ -193,44 +534,17 @@ createLinkBtn.addEventListener('click', async () => {
 
   try {
     await navigator.clipboard.writeText(link);
-    appendMessage(`Ссылка скопирована: ${link}`, 'in');
+    appendMessage(`Link copied: ${link}`, 'in');
   } catch {
-    appendMessage(`Ссылка для чата: ${link}`, 'in');
+    appendMessage(`Chat link: ${link}`, 'in');
   }
 });
 
-// ===== Видеозвонок =====
-async function openCall() {
-  callPanel.classList.add('is-open');
-  callPanel.setAttribute('aria-hidden', 'false');
-
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      video: true,
-      audio: true,
-    });
-    localVideo.srcObject = localStream;
-    // remoteVideo подключается через WebRTC PeerConnection (здесь только верстка/демо)
-  } catch (err) {
-    appendMessage('Не удалось получить доступ к камере/микрофону.', 'in');
-    console.error(err);
-  }
-}
-
-function closeCall() {
-  callPanel.classList.remove('is-open');
-  callPanel.setAttribute('aria-hidden', 'true');
-
-  if (localStream) {
-    localStream.getTracks().forEach((track) => track.stop());
-    localStream = null;
-  }
-  localVideo.srcObject = null;
-  remoteVideo.srcObject = null;
-}
-
-callBtn.addEventListener('click', openCall);
-hangupBtn.addEventListener('click', closeCall);
+// ===== Video call =====
+callBtn.addEventListener('click', startOutgoingCall);
+hangupBtn.addEventListener('click', () => endCall(true));
+acceptCallBtn.addEventListener('click', acceptIncomingCall);
+declineCallBtn.addEventListener('click', declineIncomingCall);
 
 setHeaderStatus('Not connected', 'offline');
 
