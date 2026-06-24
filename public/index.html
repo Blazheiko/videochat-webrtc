@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>WebRTC Чат</title>
+        <link rel="stylesheet" href="main.css" />
+    </head>
+    <body>
+        <div class="app">
+            <!-- Шапка чата -->
+            <header class="chat-header">
+                <div class="chat-header__title">
+                    <span class="status-dot"></span>
+                    <span>Chat</span>
+                </div>
+                <button id="createLinkBtn" class="btn btn--link" type="button">
+                    Create link
+                </button>
+            </header>
+
+            <!-- Лог сообщений -->
+            <main id="chatLog" class="chat-log">
+                <!--<div class="message message--in">
+                    <div class="message__bubble">Привет! Как дела?</div>
+                </div>
+                <div class="message message--out">
+                    <div class="message__bubble">Привет, всё отлично 👋</div>
+                </div>-->
+            </main>
+
+            <!-- Поле ввода -->
+            <footer class="chat-input">
+                <button
+                    id="callBtn"
+                    class="btn btn--icon btn--call"
+                    type="button"
+                    title="Call"
+                    aria-label="VideoChat"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="22"
+                        height="22"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"
+                        />
+                    </svg>
+                </button>
+                <input
+                    id="messageInput"
+                    class="chat-input__field"
+                    type="text"
+                    placeholder="Type message…"
+                    autocomplete="off"
+                    disabled=""
+                />
+                <button
+                    id="sendBtn"
+                    class="btn btn--icon btn--send"
+                    type="button"
+                    title="Send"
+                    aria-label="Send"
+                    disabled
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="22"
+                        height="22"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M3 20.5v-15l19 7.5-19 7.5zm2-3.1L16.85 13 5 8.6V11.5l6 1.5-6 1.5v2.9z"
+                        />
+                    </svg>
+                </button>
+            </footer>
+
+            <!-- Panel video chat over chat -->
+            <section id="callPanel" class="call-panel" aria-hidden="true">
+                <div class="call-panel__videos">
+                    <div class="video-tile video-tile--remote">
+                        <video id="remoteVideo" autoplay playsinline></video>
+                        <span class="video-tile__label">Companion</span>
+                    </div>
+                    <div class="video-tile video-tile--local">
+                        <video
+                            id="localVideo"
+                            autoplay
+                            playsinline
+                            muted
+                        ></video>
+                        <span class="video-tile__label">You</span>
+                    </div>
+                </div>
+                <div class="call-panel__controls">
+                    <button
+                        id="hangupBtn"
+                        class="btn btn--icon btn--hangup"
+                        type="button"
+                        title="Завершить"
+                        aria-label="Завершить звонок"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="24"
+                            height="24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a.99.99 0 0 1-1.41-.03L.29 13.08a.996.996 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.39.39.39 1.02 0 1.41l-2.48 2.48c-.38.38-.99.4-1.41.03a11.27 11.27 0 0 0-2.66-1.85.998.998 0 0 1-.56-.9v-3.1A15.66 15.66 0 0 0 12 9z"
+                            />
+                        </svg>
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <script src="main.js"></script>
+    </body>
+</html>

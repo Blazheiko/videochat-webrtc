@@ -1,0 +1,15 @@
+{
+    "name": "presentation-webrtc",
+    "version": "1.0.0",
+    "description": "presentation-webrtc",
+    "type": "module",
+    "main": "index.js",
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1"
+    },
+    "author": "Blazheiko",
+    "license": "MIT",
+    "dependencies": {
+        "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.67.0"
+    }
+}
