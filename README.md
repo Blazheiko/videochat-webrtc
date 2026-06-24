@@ -29,6 +29,17 @@ The WebSocket server is used for:
 
 The server does not process or relay audio/video streams. Media goes directly between browsers through `RTCPeerConnection`.
 
+The client creates `RTCPeerConnection` with default public STUN servers:
+
+```js
+{
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ],
+}
+```
+
 ## Requirements
 
 - Node.js with ES module support.
@@ -91,5 +102,5 @@ These logs are intentionally visible for educational purposes.
 - Rooms and clients are stored only in memory.
 - Message history is not persisted.
 - Video calls are designed for two participants in a room.
-- No TURN server is configured, so peer-to-peer media may fail across restrictive networks.
+- Default public STUN servers are configured, but no TURN server is configured, so peer-to-peer media may fail across restrictive networks.
 - `npm test` is currently a placeholder and does not run automated tests.

@@ -32,6 +32,12 @@ let pendingIceCandidates = [];
 
 // ===== Constants =====
 const MAX_MESSAGE_LENGTH = 1000;
+const RTC_CONFIGURATION = {
+    iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+    ],
+};
 
 // ===== DOM helpers =====
 function setHeaderStatus(text, state) {
@@ -176,9 +182,7 @@ function toggleMicrophone() {
 function createPeerConnection() {
     if (peerConnection) return peerConnection;
 
-    peerConnection = new RTCPeerConnection({
-        iceServers: [],
-    });
+    peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
 
     peerConnection.addEventListener("icecandidate", (event) => {
         if (!event.candidate) return;
