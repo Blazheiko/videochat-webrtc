@@ -80,6 +80,8 @@ body {
 }
 
 .chat-header__title {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -93,6 +95,26 @@ body {
   border-radius: 50%;
   background: var(--success);
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+}
+
+.status-dot.is-waiting {
+  background: var(--text-muted);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.25);
+}
+
+.status-dot.is-offline {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
+}
+
+.chat-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 /* ===== Лог сообщений ===== */
@@ -188,6 +210,7 @@ body {
 }
 
 .btn--link {
+  flex: 0 0 auto;
   background: var(--primary);
   color: #fff;
   padding: 8px 14px;

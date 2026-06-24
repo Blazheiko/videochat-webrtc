@@ -1,16 +1,61 @@
 import uWS from "uWebSockets.js";
+import { randomUUID } from "node:crypto";
 import { MIME_TYPES } from "./utils/mime-types.js";
 import { cacheStaticSource } from "./utils/utils.js";
 const port = 9001;
 
 const app = uWS.App();
 let listen_socket = undefined;
+const clients = new Map();
+const rooms = new Map();
+const MAX_MESSAGE_LENGTH = 1000;
 
 const getContentType = (url) => {
     if (url === "/") return MIME_TYPES.html;
     const ext = url.split(".").pop()?.toLowerCase();
     return MIME_TYPES[ext] ?? MIME_TYPES.default;
 };
+
+const toJson = (data) => JSON.stringify(data);
+
+const getRoomParticipants = (room) => rooms.get(room)?.size ?? 0;
+
+const addClientToRoom = (clientId, room) => {
+    if (!rooms.has(room)) rooms.set(room, new Set());
+    rooms.get(room).add(clientId);
+};
+
+const removeClientFromRoom = (clientId, room) => {
+    const roomClients = rooms.get(room);
+    if (!roomClients) return 0;
+
+    roomClients.delete(clientId);
+    const participants = roomClients.size;
+
+    if (participants === 0) {
+        rooms.delete(room);
+    }
+
+    return participants;
+};
+
+const sendToClient = (clientId, data) => {
+    const client = clients.get(clientId);
+    if (!client) return;
+    client.ws.send(toJson(data));
+};
+
+const sendToRoom = (room, data, excludeClientId) => {
+    const roomClients = rooms.get(room);
+    if (!roomClients) return;
+
+    for (const clientId of roomClients) {
+        if (clientId === excludeClientId) continue;
+        sendToClient(clientId, data);
+    }
+};
+
+const isValidRoom = (room) => /^[a-z0-9_-]{1,64}$/i.test(room);
 
 export const start = async () => {
     const cache = await cacheStaticSource();
@@ -34,24 +79,98 @@ export const start = async () => {
     //         res.end(data);
     //     });
     // })
-    app.ws("/websocket/:token", {
+    app.ws("/websocket/:room", {
         /* Options */
         compression: 0,
-        maxPayloadLength: 16 * 1024 * 1024,
+        maxPayloadLength: 16 * 1024,
         idleTimeout: 10,
+        upgrade: (res, req, context) => {
+            const room = req.getParameter(0) ?? "";
+
+            if (!isValidRoom(room)) {
+                res.cork(() => {
+                    res.writeStatus("400 Bad Request");
+                    res.end("Invalid room");
+                });
+                return;
+            }
+
+            const clientId = randomUUID();
+            const topic = `room:${room}`;
+
+            res.upgrade(
+                { clientId, room, topic },
+                req.getHeader("sec-websocket-key"),
+                req.getHeader("sec-websocket-protocol"),
+                req.getHeader("sec-websocket-extensions"),
+                context,
+            );
+        },
 
         /* Handlers */
         open: (ws) => {
-            /* Let this client listen to topic "broadcast" */
-            ws.subscribe("broadcast");
+            const { clientId, room, topic } = ws.getUserData();
+
+            clients.set(clientId, { id: clientId, room, ws });
+            addClientToRoom(clientId, room);
+            ws.subscribe(topic);
+
+            const participants = getRoomParticipants(room);
+            ws.send(
+                toJson({
+                    type: "ready",
+                    clientId,
+                    room,
+                    participants,
+                }),
+            );
+            sendToRoom(
+                room,
+                {
+                    type: "peer:join",
+                    clientId,
+                    participants,
+                },
+                clientId,
+            );
         },
-        message: (ws, message, isBinary) => {
-            /* Broadcast this message */
-            ws.publish("broadcast", message, isBinary);
+        message: (ws, message) => {
+            const { clientId, room } = ws.getUserData();
+            let data;
+
+            try {
+                data = JSON.parse(Buffer.from(message).toString());
+            } catch {
+                return;
+            }
+
+            if (data?.type !== "chat:message") return;
+
+            const text = String(data.text ?? "")
+                .trim()
+                .slice(0, MAX_MESSAGE_LENGTH);
+
+            if (!text) return;
+
+            sendToRoom(room, {
+                type: "chat:message",
+                clientId,
+                text,
+                createdAt: Date.now(),
+            });
         },
         drain: (ws) => {},
         close: (ws, code, message) => {
-            /* The library guarantees proper unsubscription at close */
+            const { clientId, room } = ws.getUserData();
+
+            clients.delete(clientId);
+            const participants = removeClientFromRoom(clientId, room);
+
+            sendToRoom(room, {
+                type: "peer:leave",
+                clientId,
+                participants,
+            });
         },
     })
         .any("/*", (res, req) => {
