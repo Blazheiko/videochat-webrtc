@@ -2,6 +2,7 @@ import uWS from "uWebSockets.js";
 import { randomUUID } from "node:crypto";
 import { MIME_TYPES } from "./utils/mime-types.js";
 import { cacheStaticSource } from "./utils/utils.js";
+import { setCsp } from "./utils/helperCsp.js";
 const port = 9001;
 
 const app = uWS.App();
@@ -24,6 +25,8 @@ const getContentType = (url) => {
     const ext = url.split(".").pop()?.toLowerCase();
     return MIME_TYPES[ext] ?? MIME_TYPES.default;
 };
+
+const isHtmlResponse = (contentType) => contentType.startsWith("text/html");
 
 const toJson = (data) => JSON.stringify(data);
 
@@ -73,6 +76,9 @@ export const start = async () => {
         const contentType = getContentType(url);
         app.get(url, (res) => {
             res.cork(() => {
+                if (isHtmlResponse(contentType)) {
+                    setCsp(res);
+                }
                 res.writeHeader("Content-Type", contentType);
                 res.end(data);
             });

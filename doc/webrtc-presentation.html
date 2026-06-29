@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebRTC — презентація</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#090D1A;
+  --ink-2:#0E1426;
+  --surface:#141B30;
+  --surface-2:#1A2238;
+  --line:rgba(140,154,196,.16);
+  --line-strong:rgba(140,154,196,.34);
+  --text:#EEF1FA;
+  --muted:#8E97B6;
+  --faint:#5B6488;
+  --peerA:#3DE1D6;   /* cyan — peer A / offer */
+  --peerB:#FF6BA3;   /* pink — peer B / answer */
+  --secure:#57E08F;  /* green — secured */
+  --warn:#FFB154;    /* amber — caveats */
+  --display:'Space Grotesk',system-ui,sans-serif;
+  --body:'Inter',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:var(--body);
+  background:var(--ink);
+  color:var(--text);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+/* ambient backdrop */
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(900px 600px at 18% 12%, rgba(61,225,214,.10), transparent 60%),
+    radial-gradient(900px 600px at 82% 88%, rgba(255,107,163,.10), transparent 60%),
+    linear-gradient(180deg,#0A0F1F,#070B16);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.45;
+  background-image:
+    linear-gradient(rgba(140,154,196,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(140,154,196,.045) 1px,transparent 1px);
+  background-size:46px 46px;
+  mask-image:radial-gradient(ellipse at center, #000 35%, transparent 78%);
+}
+
+/* ---------- deck ---------- */
+.deck{position:fixed;inset:0;z-index:1}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:clamp(28px,5vw,84px);
+  opacity:0;visibility:hidden;
+  transform:translateY(14px) scale(.99);
+  transition:opacity .5s ease, transform .5s ease, visibility .5s;
+}
+.slide.active{opacity:1;visibility:visible;transform:none;transition-delay:.05s}
+.slide-inner{width:100%;max-width:1120px;margin:0 auto;position:relative}
+
+/* eyebrow / titles */
+.eyebrow{
+  font-family:var(--mono);font-size:.74rem;letter-spacing:.32em;text-transform:uppercase;
+  color:var(--peerA);display:flex;align-items:center;gap:12px;margin-bottom:22px;
+}
+.eyebrow::before{content:"";width:30px;height:1px;background:linear-gradient(90deg,var(--peerA),transparent)}
+.s-title{
+  font-family:var(--display);font-weight:700;line-height:1.04;letter-spacing:-.02em;
+  font-size:clamp(2rem,4.6vw,3.5rem);margin-bottom:.6em;
+}
+.s-title .hl{color:var(--peerA)}
+.lead{font-size:clamp(1.02rem,1.5vw,1.32rem);color:var(--muted);max-width:62ch;line-height:1.6}
+
+/* ---------- slide 1: author ---------- */
+.author{align-items:center;text-align:center}
+.author .badge{
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--faint);margin-bottom:36px;
+}
+.author h1{
+  font-family:var(--display);font-weight:700;letter-spacing:-.025em;line-height:1;
+  font-size:clamp(2.6rem,7vw,5.4rem);
+  background:linear-gradient(120deg,#fff 20%,var(--peerA) 60%,var(--peerB) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.author .role{font-family:var(--display);font-weight:500;font-size:clamp(1.05rem,2.3vw,1.6rem);color:var(--text);margin-top:18px}
+.tags{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.tag{
+  font-family:var(--mono);font-size:.92rem;font-weight:500;
+  padding:11px 20px;border-radius:999px;border:1px solid var(--line-strong);
+  background:rgba(20,27,48,.6);backdrop-filter:blur(4px);
+}
+.tag.a{color:var(--peerA);border-color:rgba(61,225,214,.4)}
+.tag.b{color:var(--peerB);border-color:rgba(255,107,163,.4)}
+
+/* ---------- title hero (peer-to-peer signal) ---------- */
+.hero{align-items:center;text-align:center}
+.hero .kicker{font-family:var(--mono);letter-spacing:.34em;text-transform:uppercase;color:var(--muted);font-size:.8rem;margin-bottom:26px}
+.wordmark{
+  font-family:var(--display);font-weight:700;letter-spacing:-.03em;line-height:.92;
+  font-size:clamp(3.6rem,15vw,11rem);
+  background:linear-gradient(115deg,var(--peerA),#cfe9ff 45%,var(--peerB));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.hero .sub{margin-top:24px;color:var(--muted);font-size:clamp(1rem,2vw,1.35rem);max-width:48ch;margin-inline:auto;line-height:1.55}
+
+/* signal diagram (signature) */
+.signal{width:min(560px,86vw);margin:34px auto 0;display:block}
+.node-label{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+
+/* ---------- generic content scaffolding ---------- */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
+.cols-7-5{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+
+.card{
+  background:linear-gradient(180deg,var(--surface),var(--ink-2));
+  border:1px solid var(--line);border-radius:16px;padding:22px 22px;
+  position:relative;overflow:hidden;
+}
+.card h3{font-family:var(--display);font-weight:600;font-size:1.12rem;margin-bottom:8px;display:flex;align-items:center;gap:11px}
+.card p{color:var(--muted);font-size:.96rem;line-height:1.55}
+.card .ic{flex:0 0 auto;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(61,225,214,.1);color:var(--peerA)}
+.card .ic svg{width:18px;height:18px}
+
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+
+/* bullet list */
+.blist{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:6px}
+.blist li{display:flex;gap:14px;align-items:flex-start;font-size:1.05rem;line-height:1.5}
+.blist .mk{flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:rgba(61,225,214,.14);color:var(--peerA);
+  display:grid;place-items:center;font-family:var(--mono);font-size:.7rem;margin-top:2px}
+.blist b{color:var(--text);font-weight:600}
+.blist span{color:var(--muted)}
+
+/* code block */
+.code{
+  font-family:var(--mono);font-size:.86rem;line-height:1.65;
+  background:#0A0F1F;border:1px solid var(--line);border-radius:14px;
+  padding:20px 22px;overflow:auto;color:#cdd6f0;
+}
+.code .k{color:var(--peerB)}      /* keyword */
+.code .f{color:var(--peerA)}      /* function/method */
+.code .s{color:var(--secure)}     /* string */
+.code .c{color:var(--faint)}      /* comment */
+.code .v{color:#cdd6f0}
+
+/* timeline */
+.timeline{position:relative;margin-top:18px;padding-left:6px}
+.timeline::before{content:"";position:absolute;left:11px;top:6px;bottom:6px;width:2px;
+  background:linear-gradient(180deg,var(--peerA),var(--peerB))}
+.tl-item{position:relative;padding:0 0 26px 42px}
+.tl-item:last-child{padding-bottom:0}
+.tl-item .dot{position:absolute;left:4px;top:2px;width:16px;height:16px;border-radius:50%;
+  background:var(--ink);border:3px solid var(--peerA);box-shadow:0 0 0 4px rgba(61,225,214,.1)}
+.tl-item .yr{font-family:var(--mono);color:var(--peerA);font-weight:700;font-size:.95rem;letter-spacing:.04em}
+.tl-item .tx{color:var(--muted);font-size:1rem;line-height:1.5;margin-top:4px}
+.tl-item b{color:var(--text)}
+
+/* pill row */
+.pills{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.pill{font-family:var(--mono);font-size:.9rem;padding:9px 16px;border-radius:10px;
+  border:1px solid var(--line-strong);background:rgba(20,27,48,.5);color:var(--text)}
+.pill.a{color:var(--peerA);border-color:rgba(61,225,214,.35)}
+.pill.b{color:var(--peerB);border-color:rgba(255,107,163,.35)}
+.pill.g{color:var(--secure);border-color:rgba(87,224,143,.35)}
+
+/* pros / cons */
+.pc{border-radius:16px;border:1px solid var(--line);padding:24px}
+.pc.pro{background:linear-gradient(180deg,rgba(61,225,214,.08),transparent)}
+.pc.con{background:linear-gradient(180deg,rgba(255,177,84,.08),transparent)}
+.pc h3{font-family:var(--display);font-size:1.12rem;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.pc.pro h3{color:var(--peerA)} .pc.con h3{color:var(--warn)}
+.pc ul{list-style:none;display:flex;flex-direction:column;gap:13px}
+.pc li{display:flex;gap:11px;color:var(--muted);font-size:.98rem;line-height:1.45}
+.pc li svg{flex:0 0 auto;width:18px;height:18px;margin-top:2px}
+.pc.pro li svg{color:var(--peerA)} .pc.con li svg{color:var(--warn)}
+
+/* thanks */
+.thanks{align-items:center;text-align:center}
+.thanks h2{font-family:var(--display);font-weight:700;font-size:clamp(2.6rem,8vw,6rem);letter-spacing:-.03em;
+  background:linear-gradient(120deg,#fff,var(--peerA) 60%,var(--peerB));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.thanks .q{color:var(--muted);font-size:clamp(1.05rem,2.2vw,1.5rem);margin-top:14px}
+.thanks .who{font-family:var(--mono);color:var(--faint);margin-top:34px;letter-spacing:.12em}
+
+/* diagram helpers */
+.diagram{width:100%;max-width:680px;margin:8px auto 0;display:block}
+.cap{font-family:var(--mono);font-size:.82rem;color:var(--faint);text-align:center;margin-top:16px;letter-spacing:.04em}
+
+/* two-phase architecture */
+.phases{display:grid;grid-template-columns:1fr;gap:16px;margin-top:6px}
+.phase{border:1px solid var(--line);border-radius:16px;padding:14px 18px 8px;
+  background:linear-gradient(180deg,var(--surface),var(--ink-2))}
+.phase-h{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:600;
+  font-size:1.02rem;margin-bottom:2px}
+.phase-h .num{flex:0 0 auto;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  font-family:var(--mono);font-size:.82rem;font-weight:700}
+.phase-h .num.a{background:rgba(61,225,214,.16);color:var(--peerA)}
+.phase-h .num.b{background:rgba(255,107,163,.16);color:var(--peerB)}
+.phase-h .sub{font-family:var(--mono);font-weight:400;font-size:.74rem;color:var(--faint);letter-spacing:.02em}
+.phase svg{width:100%;max-width:640px;margin:0 auto;display:block}
+
+/* callout rule box */
+.callout{margin-top:22px;border:1px solid var(--line-strong);border-radius:14px;padding:16px 20px;
+  background:linear-gradient(90deg,rgba(61,225,214,.08),rgba(255,177,84,.08));
+  display:flex;gap:16px;align-items:flex-start;font-size:1.02rem;line-height:1.55}
+.callout .lab{font-family:var(--mono);font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--peerA);flex:0 0 auto;margin-top:4px;white-space:nowrap}
+.callout b{color:var(--text)}
+.callout span{color:var(--muted)}
+
+/* browser url bar mock */
+.urlbar{display:inline-flex;align-items:center;gap:12px;background:#0A0F1F;border:1px solid var(--line-strong);
+  border-radius:12px;padding:13px 20px;font-family:var(--mono);font-size:clamp(.95rem,1.6vw,1.15rem);
+  color:var(--muted);margin-top:4px;max-width:100%}
+.urlbar svg{width:18px;height:18px;color:var(--faint);flex:0 0 auto}
+.urlbar b{color:var(--peerA);font-weight:500}
+.tools-label{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--faint);margin:22px 0 12px}
+
+/* ---------- chrome: nav, progress, counter ---------- */
+.progress{position:fixed;top:0;left:0;height:3px;z-index:30;
+  background:linear-gradient(90deg,var(--peerA),var(--peerB));width:0;transition:width .5s ease}
+.counter{position:fixed;bottom:26px;left:32px;z-index:30;font-family:var(--mono);font-size:.82rem;color:var(--muted)}
+.counter .cur{color:var(--text);font-weight:700}
+.brand{position:fixed;top:24px;right:32px;z-index:30;font-family:var(--mono);font-size:.74rem;
+  letter-spacing:.28em;text-transform:uppercase;color:var(--faint)}
+.nav{position:fixed;bottom:22px;right:32px;z-index:30;display:flex;gap:10px}
+.nav button{
+  width:46px;height:46px;border-radius:12px;border:1px solid var(--line-strong);
+  background:rgba(20,27,48,.7);color:var(--text);cursor:pointer;display:grid;place-items:center;
+  backdrop-filter:blur(6px);transition:.2s}
+.nav button:hover{border-color:var(--peerA);color:var(--peerA);transform:translateY(-2px)}
+.nav button:disabled{opacity:.32;cursor:not-allowed;transform:none;border-color:var(--line)}
+.nav button svg{width:20px;height:20px}
+.dots{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:9px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line-strong);cursor:pointer;transition:.25s}
+.dots i.on{background:var(--peerA);width:24px;border-radius:5px}
+.hint{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:30;
+  font-family:var(--mono);font-size:.72rem;color:var(--faint);letter-spacing:.1em;opacity:.8;transition:opacity .6s}
+
+:focus-visible{outline:2px solid var(--peerA);outline-offset:3px;border-radius:4px}
+
+@media (max-width:760px){
+  .cols,.cols-7-5,.grid-3,.grid-2{grid-template-columns:1fr;gap:16px}
+  .counter{left:18px;bottom:20px}.nav{right:18px}.brand{right:18px;top:16px}
+  .dots{display:none}.hint{display:none}
+  .blist li{font-size:.96rem}
+  .card{padding:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:opacity .2s linear!important}
+}
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="brand">WebRTC · 2026</div>
+
+<div class="deck" id="deck">
+
+  <!-- 1. AUTHOR -->
+  <section class="slide author active">
+    <div class="slide-inner">
+      <div class="badge">Презентація</div>
+      <h1>Олександр Блажейко</h1>
+      <div class="role">Fullstack-розробник</div>
+      <div class="tags">
+        <span class="tag a">Vue.js</span>
+        <span class="tag b">Node.js</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. TITLE / HERO -->
+  <section class="slide hero">
+    <div class="slide-inner">
+      <div class="kicker">Real-Time Communication у браузері</div>
+      <div class="wordmark">WebRTC</div>
+      <p class="sub">Аудіо, відео та дані напряму між пристроями — у реальному часі, без плагінів і посередників.</p>
+      <svg class="signal" viewBox="0 0 560 150" fill="none" aria-hidden="true">
+        <path id="wire" d="M70 75 C 200 5, 360 145, 490 75" stroke="rgba(140,154,196,.35)" stroke-width="2" stroke-dasharray="5 7"/>
+        <!-- peer A -->
+        <circle cx="70" cy="75" r="26" fill="rgba(61,225,214,.12)" stroke="var(--peerA)" stroke-width="2"/>
+        <circle cx="70" cy="75" r="7" fill="var(--peerA)"/>
+        <text x="70" y="128" text-anchor="middle" class="node-label" fill="var(--peerA)">Peer A</text>
+        <!-- peer B -->
+        <circle cx="490" cy="75" r="26" fill="rgba(255,107,163,.12)" stroke="var(--peerB)" stroke-width="2"/>
+        <circle cx="490" cy="75" r="7" fill="var(--peerB)"/>
+        <text x="490" y="128" text-anchor="middle" class="node-label" fill="var(--peerB)">Peer B</text>
+        <!-- pulses -->
+        <circle r="5" fill="var(--peerA)">
+          <animateMotion dur="2.4s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
+            <mpath href="#wire"/>
+          </animateMotion>
+        </circle>
+        <circle r="5" fill="var(--peerB)">
+          <animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear">
+            <mpath href="#wire"/>
+          </animateMotion>
+        </circle>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 3. WHAT IS IT -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">01 — Визначення</div>
+      <h2 class="s-title">Що таке <span class="hl">WebRTC</span>?</h2>
+      <div class="cols-7-5">
+        <p class="lead"><b style="color:var(--text)">WebRTC</b> (Web Real-Time Communication) — це відкрита технологія, яка дає браузерам і застосункам обмінюватися аудіо, відео та довільними даними <b style="color:var(--text)">напряму між учасниками (peer-to-peer)</b>.</p>
+        <ul class="blist">
+          <li><span class="mk">A</span><span><b>Реальний час</b> — мінімальна затримка для дзвінків і стрімів.</span></li>
+          <li><span class="mk">B</span><span><b>Без плагінів</b> — працює нативно в браузері, через JavaScript API.</span></li>
+          <li><span class="mk">C</span><span><b>Прямий зв'язок</b> — медіа йде між пристроями, не через сервер.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. HISTORY -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">02 — Контекст</div>
+      <h2 class="s-title">Історія та стандартизація</h2>
+      <div class="cols">
+        <div class="timeline">
+          <div class="tl-item"><span class="dot"></span><div class="yr">2010–2011</div><div class="tx">Google купує GIPS і <b>відкриває код WebRTC</b> як вільний проєкт.</div></div>
+          <div class="tl-item"><span class="dot"></span><div class="yr">W3C + IETF</div><div class="tx"><b>W3C</b> стандартизує JavaScript-API, <b>IETF</b> — мережеві протоколи.</div></div>
+          <div class="tl-item"><span class="dot"></span><div class="yr">2021</div><div class="tx">WebRTC 1.0 отримує статус <b>офіційної рекомендації W3C</b>.</div></div>
+          <div class="tl-item"><span class="dot"></span><div class="yr">Сьогодні</div><div class="tx">Стабільний стандарт, підтримуваний усіма основними браузерами.</div></div>
+        </div>
+        <div>
+          <p class="lead" style="margin-bottom:20px">Підтримка «з коробки» в сучасних браузерах:</p>
+          <div class="pills">
+            <span class="pill">Chrome</span>
+            <span class="pill">Firefox</span>
+            <span class="pill">Safari</span>
+            <span class="pill">Edge</span>
+            <span class="pill">Opera</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. APPLICATIONS -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">03 — Застосування</div>
+      <h2 class="s-title">Де використовують WebRTC</h2>
+      <div class="grid-3">
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 10l4.5-2.5v9L15 14M4 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></span>Відеодзвінки</h3><p>Конференції та особисте спілкування з мінімальною затримкою.</p></div>
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></span>Стрімінг</h3><p>Трансляції та інтерактивні ефіри в реальному часі.</p></div>
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg></span>Онлайн-ігри</h3><p>Швидкий обмін станом між гравцями через канал даних.</p></div>
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H4z"/><path d="M2 20h20M9 8l3 3 3-3"/></svg></span>Обмін файлами</h3><p>Передача даних напряму, без проміжного завантаження на сервер.</p></div>
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></span>IoT</h3><p>Зв'язок з пристроями та камерами в реальному часі.</p></div>
+        <div class="card"><h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-10a7 7 0 0 1 14 0c0 5.5-7 10-7 10z"/><path d="M9 11h6M12 8v6"/></svg></span>Телемедицина</h3><p>Захищені віддалені консультації лікаря з пацієнтом.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. ARCHITECTURE -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">04 — Архітектура</div>
+      <h2 class="s-title" style="margin-bottom:.3em">Як це влаштовано</h2>
+      <p class="lead" style="margin-bottom:14px;font-size:1rem">WebRTC працює у дві фази: спершу учасники знайомляться через сервери, а потім спілкуються напряму.</p>
+      <div class="phases">
+
+        <!-- PHASE 1: signaling + STUN discovery -->
+        <div class="phase">
+          <div class="phase-h"><span class="num a">1</span>Сигналізація <span class="sub">— SDP / ICE через сервер + STUN визначає публічну IP</span></div>
+          <svg viewBox="0 0 700 232" fill="none" aria-hidden="true">
+            <!-- servers -->
+            <rect x="186" y="6" width="148" height="44" rx="10" fill="var(--surface-2)" stroke="var(--line-strong)"/>
+            <text x="260" y="26" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="12">Signaling</text>
+            <text x="260" y="41" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9">сервер</text>
+            <rect x="366" y="6" width="148" height="44" rx="10" fill="var(--surface-2)" stroke="var(--secure)" stroke-width="1.4"/>
+            <text x="440" y="26" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="12">STUN</text>
+            <text x="440" y="41" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9">публічна IP</text>
+            <!-- signaling links (V from signaling) -->
+            <path d="M238 50 L214 142" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="4 5"/>
+            <path d="M300 50 L486 142" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".4"/>
+            <text x="214" y="78" text-anchor="middle" fill="var(--faint)" font-family="JetBrains Mono" font-size="9.5">SDP · ICE</text>
+            <!-- STUN links -->
+            <path d="M414 50 L226 142" stroke="var(--secure)" stroke-width="1.3" stroke-dasharray="4 5" opacity=".35"/>
+            <path d="M470 50 L494 142" stroke="var(--secure)" stroke-width="1.3" stroke-dasharray="4 5" opacity=".55"/>
+            <text x="486" y="78" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="9.5" opacity=".8">запит IP</text>
+
+            <!-- private network A -->
+            <rect x="20" y="92" width="258" height="128" rx="12" fill="rgba(61,225,214,.03)" stroke="var(--line-strong)" stroke-dasharray="5 5"/>
+            <text x="34" y="110" fill="var(--faint)" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">ПРИВАТНА МЕРЕЖА</text>
+            <circle cx="86" cy="166" r="29" fill="rgba(61,225,214,.1)" stroke="var(--peerA)" stroke-width="2"/>
+            <text x="86" y="170" text-anchor="middle" fill="var(--peerA)" font-family="JetBrains Mono" font-size="11">Peer A</text>
+            <text x="86" y="210" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9.5">192.168.0.5</text>
+            <rect x="176" y="144" width="76" height="44" rx="8" fill="var(--surface-2)" stroke="var(--peerA)" stroke-width="1.4"/>
+            <text x="214" y="164" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="12">NAT</text>
+            <text x="214" y="178" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="8.5">роутер</text>
+            <line x1="115" y1="166" x2="176" y2="166" stroke="var(--line-strong)" stroke-width="1.5"/>
+
+            <!-- private network B -->
+            <rect x="422" y="92" width="258" height="128" rx="12" fill="rgba(255,107,163,.03)" stroke="var(--line-strong)" stroke-dasharray="5 5"/>
+            <text x="666" y="110" text-anchor="end" fill="var(--faint)" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">ПРИВАТНА МЕРЕЖА</text>
+            <rect x="448" y="144" width="76" height="44" rx="8" fill="var(--surface-2)" stroke="var(--peerB)" stroke-width="1.4"/>
+            <text x="486" y="164" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="12">NAT</text>
+            <text x="486" y="178" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="8.5">роутер</text>
+            <circle cx="614" cy="166" r="29" fill="rgba(255,107,163,.1)" stroke="var(--peerB)" stroke-width="2"/>
+            <text x="614" y="170" text-anchor="middle" fill="var(--peerB)" font-family="JetBrains Mono" font-size="11">Peer B</text>
+            <text x="614" y="210" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9.5">10.0.0.8</text>
+            <line x1="524" y1="166" x2="585" y2="166" stroke="var(--line-strong)" stroke-width="1.5"/>
+
+            <!-- public IPs (centered vertical stack, clear of crossing links) -->
+            <text x="350" y="146" text-anchor="middle" fill="var(--faint)" font-family="JetBrains Mono" font-size="9" letter-spacing="1">ПУБЛІЧНІ АДРЕСИ</text>
+            <text x="350" y="166" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="10">Peer A · 203.0.113.7</text>
+            <text x="350" y="184" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="10">Peer B · 198.51.100.4</text>
+          </svg>
+        </div>
+
+        <!-- PHASE 2: media P2P -->
+        <div class="phase">
+          <div class="phase-h"><span class="num b">2</span>Передача <span class="sub">— Media + Data напряму, між публічними адресами</span></div>
+          <svg viewBox="0 0 700 232" fill="none" aria-hidden="true">
+            <defs><linearGradient id="mgP2" x1="0" x2="1"><stop offset="0" stop-color="var(--peerA)"/><stop offset="1" stop-color="var(--peerB)"/></linearGradient></defs>
+            <text x="350" y="26" text-anchor="middle" fill="var(--faint)" font-family="JetBrains Mono" font-size="10">сесію встановлено — сервери більше не в потоці медіа</text>
+
+            <!-- direct media line between public sides -->
+            <path d="M254 166 L446 166" stroke="url(#mgP2)" stroke-width="3"/>
+            <text x="350" y="156" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="11">Media + Data (P2P)</text>
+
+            <!-- private network A -->
+            <rect x="20" y="92" width="258" height="128" rx="12" fill="rgba(61,225,214,.03)" stroke="var(--line-strong)" stroke-dasharray="5 5"/>
+            <text x="34" y="110" fill="var(--faint)" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">ПРИВАТНА МЕРЕЖА</text>
+            <circle cx="86" cy="166" r="29" fill="rgba(61,225,214,.1)" stroke="var(--peerA)" stroke-width="2"/>
+            <text x="86" y="170" text-anchor="middle" fill="var(--peerA)" font-family="JetBrains Mono" font-size="11">Peer A</text>
+            <text x="86" y="210" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9.5">192.168.0.5</text>
+            <rect x="176" y="144" width="76" height="44" rx="8" fill="var(--surface-2)" stroke="var(--peerA)" stroke-width="1.4"/>
+            <text x="214" y="164" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="12">NAT</text>
+            <text x="214" y="178" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="8.5">роутер</text>
+            <line x1="115" y1="166" x2="176" y2="166" stroke="var(--line-strong)" stroke-width="1.5"/>
+
+            <!-- private network B -->
+            <rect x="422" y="92" width="258" height="128" rx="12" fill="rgba(255,107,163,.03)" stroke="var(--line-strong)" stroke-dasharray="5 5"/>
+            <text x="666" y="110" text-anchor="end" fill="var(--faint)" font-family="JetBrains Mono" font-size="9.5" letter-spacing="1">ПРИВАТНА МЕРЕЖА</text>
+            <rect x="448" y="144" width="76" height="44" rx="8" fill="var(--surface-2)" stroke="var(--peerB)" stroke-width="1.4"/>
+            <text x="486" y="164" text-anchor="middle" fill="var(--text)" font-family="JetBrains Mono" font-size="12">NAT</text>
+            <text x="486" y="178" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="8.5">роутер</text>
+            <circle cx="614" cy="166" r="29" fill="rgba(255,107,163,.1)" stroke="var(--peerB)" stroke-width="2"/>
+            <text x="614" y="170" text-anchor="middle" fill="var(--peerB)" font-family="JetBrains Mono" font-size="11">Peer B</text>
+            <text x="614" y="210" text-anchor="middle" fill="var(--muted)" font-family="JetBrains Mono" font-size="9.5">10.0.0.8</text>
+            <line x1="524" y1="166" x2="585" y2="166" stroke="var(--line-strong)" stroke-width="1.5"/>
+
+            <!-- public IPs above each NAT (public side), clear of the media label -->
+            <text x="214" y="132" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="9.5">203.0.113.7</text>
+            <text x="486" y="132" text-anchor="middle" fill="var(--secure)" font-family="JetBrains Mono" font-size="9.5">198.51.100.4</text>
+
+            <!-- packet -->
+            <circle r="5" fill="#fff"><animateMotion dur="1.9s" repeatCount="indefinite" path="M254 166 L446 166"/></circle>
+          </svg>
+        </div>
+
+      </div>
+      <p class="cap">Приватні IP сховані за NAT; STUN розкриває публічні адреси, і медіа йде напряму між ними.</p>
+    </div>
+  </section>
+
+  <!-- 6b. NAT TYPES: STUN vs TURN -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">05 — Види NAT</div>
+      <h2 class="s-title">Коли вистачає <span class="hl">STUN</span>, а коли потрібен <span style="color:var(--warn)">TURN</span></h2>
+      <p class="lead" style="margin-bottom:20px;font-size:1.02rem">NAT по-різному відображає приватну адресу в публічну. Саме від типу цього відображення залежить, чи вдасться пряме з'єднання.</p>
+      <div class="grid-2">
+        <div class="pc pro">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>STUN достатньо — прямий P2P</h3>
+          <div class="pills" style="margin-bottom:14px">
+            <span class="pill g">Full Cone</span>
+            <span class="pill g">Restricted Cone</span>
+            <span class="pill g">Port-Restricted</span>
+          </div>
+          <p style="color:var(--muted);font-size:.98rem;line-height:1.5">У «конусних» NAT публічне відображення передбачуване й однакове для всіх адрес. STUN дізнається його, а техніка <b style="color:var(--text)">hole punching</b> пробиває прямий канал між учасниками.</p>
+        </div>
+        <div class="pc con">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Потрібен TURN — ретрансляція</h3>
+          <div class="pills" style="margin-bottom:14px">
+            <span class="pill" style="color:var(--warn);border-color:rgba(255,177,84,.4)">Symmetric NAT</span>
+          </div>
+          <p style="color:var(--muted);font-size:.98rem;line-height:1.5">Симетричний NAT створює <b style="color:var(--text)">нове відображення для кожного призначення</b>. Адреса від STUN не підходить для зв'язку з учасником — прямий шлях не працює, і трафік іде через TURN-сервер.</p>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="lab">Правило</span>
+        <div><b>Достатньо, щоб хоча б одна сторона мала передбачуваний (cone) NAT</b> — тоді пряме з'єднання зазвичай вдається. <span>Якщо обидва учасники за симетричним NAT, прямий шлях майже завжди недоступний і вмикається TURN — надійний, але затратний, бо ретранслює весь трафік через себе.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. APIs -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">06 — API</div>
+      <h2 class="s-title">Три ключові API</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3 style="color:var(--peerA)">getUserMedia()</h3>
+          <p>Запитує доступ до камери та мікрофона й повертає медіапотік користувача.</p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--peerA)">RTCPeerConnection</h3>
+          <p>Серце WebRTC: встановлює з'єднання, керує медіа, NAT-обходом і шифруванням.</p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--peerA)">RTCDataChannel</h3>
+          <p>Двонапрямний канал для передачі довільних даних — текст, файли, стан гри.</p>
+        </div>
+      </div>
+      <div class="code" style="margin-top:24px">
+<span class="c">// доступ до камери та мікрофона</span>
+<span class="k">const</span> <span class="v">stream</span> = <span class="k">await</span> <span class="v">navigator</span>.<span class="v">mediaDevices</span>.<span class="f">getUserMedia</span>({ <span class="v">video</span>: <span class="k">true</span>, <span class="v">audio</span>: <span class="k">true</span> });
+<span class="k">const</span> <span class="v">pc</span> = <span class="k">new</span> <span class="f">RTCPeerConnection</span>();
+<span class="v">stream</span>.<span class="f">getTracks</span>().<span class="f">forEach</span>(<span class="v">t</span> => <span class="v">pc</span>.<span class="f">addTrack</span>(<span class="v">t</span>, <span class="v">stream</span>));</div>
+    </div>
+  </section>
+
+  <!-- 8. SIGNALING -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">07 — Сигналізація</div>
+      <h2 class="s-title">Signaling: обмін «офером» і «відповіддю»</h2>
+      <div class="cols-7-5">
+        <div>
+          <p class="lead" style="margin-bottom:20px">Перш ніж з'єднатися напряму, учасники мають домовитися про параметри сесії. Для цього вони обмінюються описами <b style="color:var(--text)">SDP</b> через сторонній канал.</p>
+          <ul class="blist">
+            <li><span class="mk" style="background:rgba(61,225,214,.14);color:var(--peerA)">1</span><span><b>Offer</b> — Peer A надсилає свій опис сесії.</span></li>
+            <li><span class="mk" style="background:rgba(255,107,163,.14);color:var(--peerB)">2</span><span><b>Answer</b> — Peer B відповідає своїм описом.</span></li>
+            <li><span class="mk">3</span><span><b>ICE-кандидати</b> — обмін можливими мережевими шляхами.</span></li>
+          </ul>
+        </div>
+        <div class="card" style="align-self:center">
+          <h3 style="color:var(--text)">WebRTC не диктує протокол</h3>
+          <p>Сам стандарт лишає вибір каналу за вами:</p>
+          <div class="pills" style="margin-top:14px">
+            <span class="pill a">WebSocket</span>
+            <span class="pill b">HTTP</span>
+            <span class="pill g">SIP</span>
+            <span class="pill">будь-який</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. NAT / ICE / STUN / TURN -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">08 — Мережа</div>
+      <h2 class="s-title">Подолання NAT: <span class="hl">ICE · STUN · TURN</span></h2>
+      <p class="lead" style="margin-bottom:22px">Більшість пристроїв сховані за NAT і не мають публічної адреси. Щоб усе ж знайти прямий шлях, WebRTC застосовує механізм ICE.</p>
+      <div class="grid-3">
+        <div class="card"><h3 style="color:var(--peerA)">ICE</h3><p>Перебирає всі можливі шляхи між учасниками й обирає робочий. Координує STUN і TURN.</p></div>
+        <div class="card"><h3 style="color:var(--secure)">STUN</h3><p>Підказує пристрою його публічну адресу, щоб налагодити прямий P2P-зв'язок.</p></div>
+        <div class="card"><h3 style="color:var(--warn)">TURN</h3><p>Запасний варіант: ретранслює трафік через сервер, коли прямий шлях неможливий.</p></div>
+      </div>
+      <p class="cap">Прямий зв'язок — пріоритет; TURN вмикається лише за потреби, бо навантажує сервер.</p>
+    </div>
+  </section>
+
+  <!-- 10. CODECS -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">09 — Кодеки</div>
+      <h2 class="s-title">Стиснення медіа</h2>
+      <div class="cols">
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-8 4 16 3-8h5"/></svg></span>Аудіо</h3>
+          <p style="margin-bottom:16px">Чистий звук за низького бітрейту, з адаптацією до мережі.</p>
+          <div class="pills"><span class="pill a">Opus</span><span class="pill">G.711</span></div>
+        </div>
+        <div class="card">
+          <h3><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg></span>Відео</h3>
+          <p style="margin-bottom:16px">Кілька кодеків — від базових до сучасних із кращим стисненням.</p>
+          <div class="pills"><span class="pill b">VP8</span><span class="pill b">VP9</span><span class="pill">H.264</span><span class="pill g">AV1</span></div>
+        </div>
+      </div>
+      <p class="cap">Кодек і бітрейт підлаштовуються під пропускну здатність каналу в реальному часі.</p>
+    </div>
+  </section>
+
+  <!-- 11. SECURITY -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">10 — Безпека</div>
+      <h2 class="s-title">Шифрування — <span class="hl">обов'язкове</span></h2>
+      <div class="cols-7-5">
+        <ul class="blist">
+          <li><span class="mk" style="background:rgba(87,224,143,.14);color:var(--secure)">✓</span><span><b>DTLS</b> — handshake одразу в P2P-каналі: сторони звіряють сертифікати й узгоджують спільний секретний ключ. Відбитки сертифікатів передаються в SDP, тож підміну видно.</span></li>
+          <li><span class="mk" style="background:rgba(87,224,143,.14);color:var(--secure)">✓</span><span><b>SRTP</b> — на ключах із DTLS (механізм DTLS-SRTP) шифрується кожен RTP-пакет медіа. Дає конфіденційність і захист від підробки та повторного відтворення пакетів.</span></li>
+          <li><span class="mk" style="background:rgba(87,224,143,.14);color:var(--secure)">✓</span><span><b>Згода користувача</b> — доступ до камери й мікрофона лише з дозволу.</span></li>
+        </ul>
+        <div class="card" style="align-self:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--secure)" stroke-width="1.6" style="width:52px;height:52px;margin:2px auto 14px;display:block">
+            <path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+          <h3 style="color:var(--secure);justify-content:center;text-align:center">Як це працює разом</h3>
+          <p style="text-align:center;margin-bottom:14px">DTLS домовляється про ключі → SRTP ними шифрує потік.</p>
+          <div class="code" style="font-size:.78rem;padding:14px 16px">
+<span class="c">// спрощено</span>
+<span class="f">DTLS</span> handshake  <span class="s">→ ключі</span>
+<span class="f">SRTP</span> media       <span class="s">→ шифр</span>
+<span class="c">// незашифрованого
+// режиму немає</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12. PROS / CONS -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">11 — Оцінка</div>
+      <h2 class="s-title">Переваги та виклики</h2>
+      <div class="grid-2">
+        <div class="pc pro">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>Переваги</h3>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>Низька затримка завдяки прямому зв'язку</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>Відкритий стандарт, без ліцензій і плагінів</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>Вбудоване шифрування</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>Підтримка в усіх основних браузерах</li>
+          </ul>
+        </div>
+        <div class="pc con">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Виклики</h3>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/></svg>Складність налаштування NAT-обходу</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/></svg>TURN-сервери — це додаткові ресурси й витрати</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/></svg>P2P погано масштабується на великі групи</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/></svg>Нюанси сумісності між реалізаціями</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13. FLOW EXAMPLE -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">12 — Приклад</div>
+      <h2 class="s-title">Потік встановлення дзвінка</h2>
+      <div class="cols-7-5">
+        <ul class="blist" style="gap:13px">
+          <li><span class="mk">1</span><span>Отримати медіа через <b>getUserMedia()</b></span></li>
+          <li><span class="mk">2</span><span>Створити <b>RTCPeerConnection</b> і додати треки</span></li>
+          <li><span class="mk">3</span><span>Peer A формує <b>offer</b> → надсилає через signaling</span></li>
+          <li><span class="mk">4</span><span>Peer B повертає <b>answer</b></span></li>
+          <li><span class="mk">5</span><span>Сторони обмінюються <b>ICE-кандидатами</b></span></li>
+          <li><span class="mk" style="background:rgba(87,224,143,.16);color:var(--secure)">✓</span><span>Канал встановлено — <b>медіа йде напряму</b></span></li>
+        </ul>
+        <div class="code">
+<span class="c">// Peer A — ініціація</span>
+<span class="k">const</span> <span class="v">offer</span> = <span class="k">await</span> <span class="v">pc</span>.<span class="f">createOffer</span>();
+<span class="k">await</span> <span class="v">pc</span>.<span class="f">setLocalDescription</span>(<span class="v">offer</span>);
+<span class="v">signaling</span>.<span class="f">send</span>(<span class="v">offer</span>);
+
+<span class="c">// Peer B — відповідь</span>
+<span class="k">await</span> <span class="v">pc</span>.<span class="f">setRemoteDescription</span>(<span class="v">offer</span>);
+<span class="k">const</span> <span class="v">answer</span> = <span class="k">await</span> <span class="v">pc</span>.<span class="f">createAnswer</span>();
+<span class="k">await</span> <span class="v">pc</span>.<span class="f">setLocalDescription</span>(<span class="v">answer</span>);</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13b. DEBUG TOOLS -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">13 — Інструменти</div>
+      <h2 class="s-title">Налагодження WebRTC у <span class="hl">Chrome</span></h2>
+      <p class="lead" style="margin-bottom:18px">Браузер дає вбудовані інструменти, щоб бачити, що відбувається всередині з'єднання — без сторонніх бібліотек.</p>
+
+      <div class="urlbar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+        chrome://<b>webrtc-internals</b>
+      </div>
+      <p class="cap" style="text-align:left;margin:10px 0 0 4px">головний інструмент — жива статистика всіх активних з'єднань і дамп у файл</p>
+
+      <div class="grid-3" style="margin-top:22px">
+        <div class="card"><h3 style="color:var(--peerA)">Метрики в реальному часі</h3><p>Бітрейт, втрати пакетів, jitter, RTT, FPS — графіками й числами через <b style="color:var(--text)">getStats()</b>.</p></div>
+        <div class="card"><h3 style="color:var(--peerA)">ICE та кандидати</h3><p>Перебір кандидатів, обрана пара й стан з'єднання — видно, <b style="color:var(--text)">чому канал не встановлюється</b>.</p></div>
+        <div class="card"><h3 style="color:var(--peerA)">SDP та кодеки</h3><p>Повні offer / answer, узгоджені кодеки та параметри медіатреків.</p></div>
+      </div>
+
+      <p class="tools-label">Ще корисне</p>
+      <div class="pills">
+        <span class="pill">DevTools · Console / Network</span>
+        <span class="pill">getStats() API</span>
+        <span class="pill">chrome://webrtc-logs</span>
+        <span class="pill">chrome://media-internals</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14. FUTURE -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="eyebrow">14 — Висновки</div>
+      <h2 class="s-title">Підсумок і майбутнє</h2>
+      <p class="lead" style="margin-bottom:24px">WebRTC — зрілий відкритий стандарт реального часу в браузері. Екосистема продовжує розвиватися у бік масштабованості та якості.</p>
+      <div class="grid-2">
+        <div class="card"><h3 style="color:var(--peerA)">SFU-архітектура</h3><p>Медіасервери для групових дзвінків, де чистий P2P не справляється.</p></div>
+        <div class="card"><h3 style="color:var(--peerB)">AV1</h3><p>Сучасний відеокодек із кращим стисненням за тієї ж якості.</p></div>
+        <div class="card"><h3 style="color:var(--secure)">Insertable Streams · E2EE</h3><p>Доступ до медіакадрів для наскрізного шифрування — навіть SFU не бачить контент.</p></div>
+        <div class="card"><h3 style="color:var(--warn)">WebCodecs</h3><p>Прямий доступ до кодеків для гнучкої обробки медіа.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15. THANKS -->
+  <section class="slide thanks">
+    <div class="slide-inner">
+      <h2>Дякую за увагу</h2>
+      <p class="q">Питання?</p>
+      <div class="who">ОЛЕКСАНДР БЛАЖЕЙКО · FULLSTACK · VUE.JS · NODE.JS</div>
+    </div>
+  </section>
+
+</div>
+
+<!-- chrome -->
+<div class="counter"><span class="cur" id="cur">01</span> / <span id="total">15</span></div>
+<div class="dots" id="dots"></div>
+<div class="hint" id="hint">← → або пробіл для навігації</div>
+<div class="nav">
+  <button id="prev" aria-label="Попередній слайд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button id="next" aria-label="Наступний слайд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+</div>
+
+<script>
+(function(){
+  const slides=[...document.querySelectorAll('.slide')];
+  const total=slides.length;
+  let i=0;
+  const cur=document.getElementById('cur');
+  const prog=document.getElementById('progress');
+  const prev=document.getElementById('prev');
+  const next=document.getElementById('next');
+  const dotsBox=document.getElementById('dots');
+  const hint=document.getElementById('hint');
+  document.getElementById('total').textContent=String(total).padStart(2,'0');
+
+  slides.forEach((_,n)=>{
+    const d=document.createElement('i');
+    d.addEventListener('click',()=>go(n));
+    dotsBox.appendChild(d);
+  });
+  const dots=[...dotsBox.children];
+
+  function go(n){
+    i=Math.max(0,Math.min(total-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    dots.forEach((d,k)=>d.classList.toggle('on',k===i));
+    cur.textContent=String(i+1).padStart(2,'0');
+    prog.style.width=((i)/(total-1)*100)+'%';
+    prev.disabled=i===0;
+    next.disabled=i===total-1;
+  }
+  function nextS(){go(i+1)} function prevS(){go(i-1)}
+
+  prev.addEventListener('click',prevS);
+  next.addEventListener('click',nextS);
+  window.addEventListener('keydown',e=>{
+    if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();nextS();hideHint();}
+    else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prevS();hideHint();}
+    else if(e.key==='Home'){go(0)} else if(e.key==='End'){go(total-1)}
+  });
+
+  // touch swipe
+  let x0=null;
+  window.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+  window.addEventListener('touchend',e=>{
+    if(x0===null)return;
+    const dx=e.changedTouches[0].clientX-x0;
+    if(Math.abs(dx)>50){dx<0?nextS():prevS();hideHint();}
+    x0=null;
+  },{passive:true});
+
+  function hideHint(){if(hint){hint.style.opacity='0';}}
+  setTimeout(hideHint,5000);
+
+  go(0);
+})();
+</script>
+</body>
+</html>
