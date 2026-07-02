@@ -6,6 +6,9 @@
         <title>WebRTC Chat</title>
         <link rel="icon" href="favicon.svg" type="image/svg+xml" />
         <link rel="stylesheet" href="main.css" />
+        <script nonce="__NONCE__">
+            console.log("Test script");
+        </script>
     </head>
     <body>
         <div class="app">
@@ -14,7 +17,9 @@
                 <div class="chat-header__title">
                     <span id="statusDot" class="status-dot"></span>
                     <span>Chat</span>
-                    <span id="chatStatus" class="chat-status">Not connected</span>
+                    <span id="chatStatus" class="chat-status"
+                        >Not connected</span
+                    >
                 </div>
                 <button id="createLinkBtn" class="btn btn--link" type="button">
                     Create link
@@ -150,9 +155,7 @@
                 aria-hidden="true"
             >
                 <div class="incoming-call__content">
-                    <div class="incoming-call__title">
-                        Incoming video call
-                    </div>
+                    <div class="incoming-call__title">Incoming video call</div>
                     <div class="incoming-call__actions">
                         <button
                             id="acceptCallBtn"

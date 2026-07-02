@@ -1,8 +1,13 @@
 import uWS from "uWebSockets.js";
 import { randomUUID } from "node:crypto";
+import { CSP_REPORT_URI } from "./config/csp.js";
 import { MIME_TYPES } from "./utils/mime-types.js";
 import { cacheStaticSource } from "./utils/utils.js";
-import { setCsp } from "./utils/helperCsp.js";
+import {
+    applyCspNonce,
+    createCspNonce,
+    setCsp,
+} from "./utils/helperCsp.js";
 const port = 9001;
 
 const app = uWS.App();
@@ -10,6 +15,7 @@ let listen_socket = undefined;
 const clients = new Map();
 const rooms = new Map();
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_CSP_REPORT_LENGTH = 16 * 1024;
 const SIGNAL_TYPES = new Set([
     "call:request",
     "call:accept",
@@ -69,6 +75,52 @@ const sendToRoom = (room, data, excludeClientId) => {
 
 const isValidRoom = (room) => /^[a-z0-9_-]{1,64}$/i.test(room);
 
+const logCspReport = (body) => {
+    const payload = body.toString("utf8");
+
+    try {
+        console.warn("CSP violation report:", JSON.parse(payload));
+    } catch {
+        console.warn("Invalid CSP violation report:", payload);
+    }
+};
+
+const registerCspReportRoute = () => {
+    app.post(CSP_REPORT_URI, (res) => {
+        let body = Buffer.alloc(0);
+        let completed = false;
+
+        res.onAborted(() => {
+            completed = true;
+        });
+
+        res.onData((chunk, isLast) => {
+            if (completed) return;
+
+            body = Buffer.concat([body, Buffer.from(chunk)]);
+
+            if (body.length > MAX_CSP_REPORT_LENGTH) {
+                completed = true;
+                res.cork(() => {
+                    res.writeStatus("413 Payload Too Large");
+                    res.end();
+                });
+                res.close();
+                return;
+            }
+
+            if (!isLast) return;
+
+            completed = true;
+            logCspReport(body);
+            res.cork(() => {
+                res.writeStatus("204 No Content");
+                res.end();
+            });
+        });
+    });
+};
+
 export const start = async () => {
     const cache = await cacheStaticSource();
 
@@ -76,24 +128,22 @@ export const start = async () => {
         const contentType = getContentType(url);
         app.get(url, (res) => {
             res.cork(() => {
+                let responseData = data;
+
                 if (isHtmlResponse(contentType)) {
-                    setCsp(res);
+                    const nonce = createCspNonce();
+                    setCsp(res, nonce);
+                    responseData = applyCspNonce(responseData, nonce);
                 }
+
                 res.writeHeader("Content-Type", contentType);
-                res.end(data);
+                res.end(responseData);
             });
         });
     }
 
-    // app.get("/", (res) => {
-    //     const url = "index.html";
-    //     const data = cache.get(url);
-    //     const contentType = getContentType(url);
-    //     res.cork(() => {
-    //         res.writeHeader("Content-Type", contentType);
-    //         res.end(data);
-    //     });
-    // })
+    registerCspReportRoute();
+
     app.ws("/websocket/:room", {
         /* Options */
         compression: 0,

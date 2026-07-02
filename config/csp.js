@@ -1,3 +1,6 @@
+export const CSP_REPORT_URI = "/csp-report";
+export const CSP_REPORT_ENDPOINT = "csp-endpoint";
+
 const cspDirectives = {
     "default-src": ["'self'"],
     "base-uri": ["'self'"],
@@ -9,6 +12,8 @@ const cspDirectives = {
     "manifest-src": ["'self'"],
     "media-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
+    "report-uri": [CSP_REPORT_URI],
+    "report-to": [CSP_REPORT_ENDPOINT],
     "script-src": ["'self'"],
     "style-src": ["'self'"],
 };
