@@ -1,12 +1,8 @@
 import { randomBytes } from "node:crypto";
-import cspDirectives, {
-    CSP_REPORT_ENDPOINT,
-    CSP_REPORT_URI,
-} from "../config/csp.js";
+import cspDirectives from "../config/csp.js";
 
 const CSP_NONCE_PLACEHOLDER = "__NONCE__";
 const NONCE_DIRECTIVE = "script-src";
-const REPORTING_ENDPOINTS_VALUE = `${CSP_REPORT_ENDPOINT}="${CSP_REPORT_URI}"`;
 
 export const createCspNonce = () => randomBytes(16).toString("base64");
 
@@ -31,7 +27,6 @@ const buildCspHeaderValue = (nonce) =>
         .join("; ");
 
 export const setCsp = (res, nonce) => {
-    res.writeHeader("Reporting-Endpoints", REPORTING_ENDPOINTS_VALUE);
     res.writeHeader("Content-Security-Policy", buildCspHeaderValue(nonce));
     return res;
 };

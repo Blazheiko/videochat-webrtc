@@ -3,11 +3,7 @@ import { randomUUID } from "node:crypto";
 import { CSP_REPORT_URI } from "./config/csp.js";
 import { MIME_TYPES } from "./utils/mime-types.js";
 import { cacheStaticSource } from "./utils/utils.js";
-import {
-    applyCspNonce,
-    createCspNonce,
-    setCsp,
-} from "./utils/helperCsp.js";
+import { applyCspNonce, createCspNonce, setCsp } from "./utils/helperCsp.js";
 const port = 9001;
 
 const app = uWS.App();
@@ -126,7 +122,7 @@ export const start = async () => {
 
     for (const [url, data] of cache) {
         const contentType = getContentType(url);
-        app.get(url, (res) => {
+        app.get(url, (res, req) => {
             res.cork(() => {
                 let responseData = data;
 

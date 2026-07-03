@@ -1,0 +1,18 @@
+<img src=x onerror="alert('XSS demo')">
+<h2 style="color:red">Injected HTML</h2>
+
+CSP violation report: {
+  'csp-report': {
+    'blocked-uri': 'inline',
+    'column-number': 5,
+    disposition: 'enforce',
+    'document-uri': 'http://localhost:9001/?room=duwh3kgc',
+    'effective-directive': 'script-src-attr',
+    'line-number': 106,
+    'original-policy': "default-src 'self'; base-uri 'self'; connect-src 'self' ws: wss:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; report-uri http://localhost:9001/csp-report; script-src 'self' 'nonce-BP7r6BFf2isAHWyyx1MzJA=='; style-src 'self'",
+    referrer: '',
+    'source-file': 'http://localhost:9001/main.js',
+    'status-code': 200,
+    'violated-directive': 'script-src-attr'
+  }
+}

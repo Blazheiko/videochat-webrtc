@@ -13,7 +13,6 @@ const cspDirectives = {
     "media-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "report-uri": [CSP_REPORT_URI],
-    "report-to": [CSP_REPORT_ENDPOINT],
     "script-src": ["'self'"],
     "style-src": ["'self'"],
 };

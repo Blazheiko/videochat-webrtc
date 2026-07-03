@@ -102,7 +102,8 @@ function appendMessage(text, type) {
 
     const bubble = document.createElement("div");
     bubble.className = "message__bubble";
-    bubble.textContent = value;
+    // Intentionally unsafe: raw HTML rendering for XSS demonstration.
+    bubble.innerHTML = value;
 
     message.appendChild(bubble);
     chatLog.appendChild(message);
